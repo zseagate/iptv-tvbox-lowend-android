@@ -63,6 +63,15 @@ BOX=<盒子IP>:5555 ./scripts/iptv-refresh-lowend.sh
 BOX=<盒子IP>:5555 ./scripts/box_live_setup.sh playlist/snapshots/merged-1250-20261124-strict.m3u
 ```
 
+**GitHub Actions 线上定时刷新**（无需本地定时任务）：`.github/workflows/iptv-live-refresh.yml`
+每日 03:00 UTC 线上跑完整管线，产物 `playlists/merged.m3u` + `playlists/live.txt` 提交回仓库：
+
+```
+https://raw.githubusercontent.com/zseagate/iptv-tvbox-lowend-android/main/playlists/live.txt
+```
+
+本地跑不带 `BOX` 时只生成不推送（产物在 `playlists/`）。
+
 ### 1. 直播（TVBox Q 版，本地文件，重启有效）
 
 把你自己的 m3u 转成 TVBox 直播 txt 并推到盒子：

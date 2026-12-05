@@ -7,3 +7,12 @@ playlist/probe-cache.json
 scripts/live.txt
 *.tmp
 __pycache__/
+
+# playlists/ = GitHub Actions 定时刷新产物（merged.m3u + live.txt 提交仓库）
+!playlists/
+playlists/.probe-cache.json
+playlists/*.tsv
+playlists/report.txt
+playlists/verify-report.txt
+playlists/*.log
+playlists/merged.clean.m3u
