@@ -127,19 +127,15 @@ def reclassify(entries: list[dict]) -> None:
 
 # ---- Custom display order for merged.m3u ----
 # 1) CCTV channels first (group 央视频道), numbered CCTV-1/2/3/... order;
-# 2) remaining groups in the user's preferred order; 3) groups stay contiguous;
-# 4) within a group, channels are sorted by English alphabetical order.
+# 2) remaining groups in the user's preferred order (与 gen_live.py GROUP_ORDER 一致);
+# 3) groups stay contiguous; 4) within a group, alphabetical order.
 _GROUP_SORT_ORDER = [
-    "电影频道", "少儿动漫", "新闻频道", "音乐频道",
-    "港澳台频道", "综艺频道", "人文频道", "体育频道", "教育频道",
+    "央视频道", "卫视频道", "港澳台频道", "新闻频道", "电影频道", "体育频道",
+    "少儿动漫", "动漫片", "纪录人文", "综艺频道", "音乐频道", "教育频道",
     "文旅频道", "生活频道", "其他频道", "海外频道",
-    "卫视频道", "各省频道",
 ]
 # keep the original labels but place them at the canonical slot
-_GROUP_SORT_ALIASES = {
-    "纪录人文": "人文频道",
-    "地方频道": "各省频道",
-}
+_GROUP_SORT_ALIASES = {}
 # groups that look like "XX频道" but are categories, not provinces
 _KNOWN_GROUPS = set(_GROUP_SORT_ORDER) | {
     "央视频道", "纪录人文", "综合", "购物频道", "少儿动漫",
