@@ -5,8 +5,23 @@ Matches by channel name (unique in the playlist).  Removes the #EXTINF
 line and the following URL line.
 
 Usage: python3 remove_loop.py <input.m3u> <content-check.tsv> <output.m3u>
+
+Channels whose name matches IPTV_KEEP_NAMES (comma separated substrings) or the
+built-in whitelist (e.g. 春晚 series — recorded by nature but kept on purpose)
+are never removed even if flagged as loop/recorded.
 """
+import os
 import sys
+
+# Recorded / loop content that should still be KEPT (substring match on name).
+BUILTIN_KEEP = ("春晚",)
+KEEP_PATTERNS = BUILTIN_KEEP + tuple(
+    x.strip() for x in os.environ.get("IPTV_KEEP_NAMES", "").split(",") if x.strip()
+)
+
+
+def is_kept(name: str) -> bool:
+    return any(k in name for k in KEEP_PATTERNS)
 
 
 def main() -> int:
@@ -46,7 +61,7 @@ def main() -> int:
                 name = stripped.rsplit(",", 1)[-1].strip() if "," in stripped else stripped
                 # peek next line
                 nxt = next(fin, "")
-                if name in drop_names:
+                if name in drop_names and not is_kept(name):
                     removed += 1
                     continue  # drop EXTINF and URL
                 fout.write(line + "\n")
