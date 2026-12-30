@@ -61,7 +61,38 @@ SOURCES = [
     # (本地网关 192.168.10.100:18080 拉平, 同网段盒子可直连)。
     ("fnos-bbc", "https://vs-hls-push-ww-live.akamaized.net/x=4/i=urn:bbc:pips:service:bbc_news_channel_hd/t=3840/v=pv14/b=5070016/main.m3u8"),
     ("fnos-cnn", "http://192.168.10.100:18080/cnn.m3u8"),
+    # TVBox4.1+ 内置直播源（TVBox txt 格式，#genre# 分组，行尾 $LR•... 线路标签需剥离）。
+    # 作为补源放在最低优先级：只补基线/其它源没有的频道（如 CCTV1-17、省级卫视、少儿）。
+    # 主地址 + 镜像，任一可用即可。
+    ("tvbox-builtin", (
+        "http://120.46.147.127/tvbox/result.txt",
+        "http://20.205.10.127:8787/tvbox/result.txt",
+    )),
 ]
+
+
+def parse_live_txt(text: str) -> list[dict]:
+    """Parse TVBox live txt (#genre# groups, name,url lines, optional url$label)."""
+    entries: list[dict] = []
+    group = ""
+    for raw in text.splitlines():
+        line = raw.strip().lstrip("\ufeff")
+        if not line:
+            continue
+        if ",#genre#" in line or line.endswith(",#genre#"):
+            group = line.split(",#genre#", 1)[0].strip()
+            continue
+        if line.startswith("#") or "," not in line:
+            continue
+        name, rest = line.split(",", 1)
+        name = name.strip()
+        # strip trailing route/line label such as "$LR•IPV4•29『线路1』"
+        url = rest.strip().split("$", 1)[0].strip()
+        if not name or not url.startswith(("http://", "https://")):
+            continue
+        extinf = f'#EXTINF:-1 group-title="{group}",{name}'
+        entries.append({"extinf": extinf, "url": url})
+    return entries
 
 
 def fetch(url: str, attempts: int = 3, backoff: float = 2.0) -> str:
@@ -144,6 +175,19 @@ def classify_group(e: dict) -> str:
     # 特种兵之火凤凰 is a movie/series stream that upstream keeps in 湖南频道.
     if any(h in name for h in ("电影", "電影", "特种兵之火凤凰")):
         return "电影频道"
+
+    if e.get("source") == "tvbox-builtin":
+        if re.search(r"卫视|衛視", name):
+            return "卫视频道"
+        g = re.search(r'group-title="([^"]*)"', e["extinf"])
+        grp = (g.group(1) if g else "").strip()
+        if grp == "少儿动画":
+            return "少儿动漫"
+        if grp == "香港频道":
+            return "港澳台频道"
+        if grp == "央视卫视":
+            return "央视频道"
+        return "其他频道"
 
     if e["source"] == "jsdelivr-best":
         g = re.search(r'group-title="([^"]*)"', e["extinf"])
@@ -285,10 +329,17 @@ def main() -> int:
         print(f"[ok] baseline: {len(base_entries)} channels (previous playlist)")
 
     for label, url in SOURCES:
-        try:
-            text = fetch(url)
-        except Exception as exc:
-            print(f"[skip] {label}: {type(exc).__name__}")
+        urls = url if isinstance(url, (list, tuple)) else (url,)
+        text = None
+        last_exc = None
+        for src_url in urls:
+            try:
+                text = fetch(src_url)
+                break
+            except Exception as exc:
+                last_exc = exc
+        if text is None:
+            print(f"[skip] {label}: {type(last_exc).__name__}")
             stats[label] = 0
             continue
         # fnos 综合直播: URL 是单频道媒体播单 (分片列表), 不是频道列表。
@@ -297,6 +348,8 @@ def main() -> int:
             entries = [{"extinf": '#EXTINF:-1 group-title="综合",BBC News', "url": url}]
         elif label == "fnos-cnn":
             entries = [{"extinf": '#EXTINF:-1 group-title="综合",CNN International', "url": url}]
+        elif label == "tvbox-builtin":
+            entries = parse_live_txt(text)
         else:
             entries = parse_m3u(text)
         stats[label] = len(entries)
@@ -357,6 +410,26 @@ def main() -> int:
             done += 1
             if done % 200 == 0:
                 print(f"  probed {done}/{len(to_probe)} ({time.time()-started:.0f}s)")
+
+    # Pass 2 at full concurrency can hit transient SSL/timeout/slow errors on
+    # healthy streams (e.g. many CloudFront hosts under load). Retry failures
+    # at low concurrency before declaring them dead.
+    retry = [u for u in to_probe
+             if not results.get(u, {}).get("alive")
+             and not any(t in str(results.get(u, {}).get("note", ""))
+                         for t in ("ad redirect", "DRM", "HTML", "is not a playlist",
+                                   "another playlist", "unsupported scheme"))]
+    if retry:
+        print(f"low-concurrency retry: {len(retry)} failed probes ...")
+        retry_workers = max(2, min(WORKERS, 8))
+        started = time.time()
+        revived = 0
+        with ThreadPoolExecutor(max_workers=retry_workers) as pool:
+            for u, (alive, note) in zip(retry, pool.map(probe, retry)):
+                if alive:
+                    results[u] = {"alive": True, "note": note + " (retry)", "ts": time.time(), "rule": PROBE_RULE_VERSION}
+                    revived += 1
+        print(f"retry revived {revived}/{len(retry)} in {time.time()-started:.0f}s")
 
     cache.update(results)
     save_cache(cache)
