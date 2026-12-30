@@ -55,7 +55,7 @@ SKIP_HOSTS = ("youtube.com", "youtu.be", "googlevideo.com") + tuple(
 
 # Probe rule version: bump whenever probe() starts rejecting a new class of
 # streams so cached "alive" verdicts from older rules are re-probed.
-PROBE_RULE_VERSION = 2
+PROBE_RULE_VERSION = 3
 
 # Ad / redirect-farm streams: these CDN farms bounce many different channel
 # names to the same "marketing" loop (mkt.m3u8) or to signed ad endpoints
@@ -69,6 +69,16 @@ _AD_URL_RE = re.compile(
 def is_ad_url(url: str) -> bool:
     """True if a (final, post-redirect) URL is a known ad/redirect-farm feed."""
     return bool(url and _AD_URL_RE.search(url))
+
+
+# DRM / encrypted feeds: ExoPlayer/TiviMate cannot parse these and show
+# ParseException (e.g. QTV-2/QTV-5 from qtv.com.cn/drm/ start with the
+# proprietary "ARCVIDEO-PROTECTED" header instead of MPEG-TS sync bytes).
+_DRM_MAGIC = (b"ARCVIDEO-PROTECTED", b"ARCVIDEO-PROTECT")
+
+
+def looks_like_drm(head: bytes) -> bool:
+    return any(head.startswith(m) or m in head[:64] for m in _DRM_MAGIC)
 
 
 def headers_for(url: str) -> dict:
@@ -194,6 +204,8 @@ def _probe_media(url: str, duration: float | None, depth: int) -> tuple[bool, st
                 return False, "segment is HTML"
             if first.lstrip().startswith(b"#EXTM3U"):
                 return False, "segment is another playlist"
+            if looks_like_drm(first):
+                return False, "DRM protected stream"
             got = len(first)
             while got < 2 * 1024 * 1024:
                 left = deadline - (time.monotonic() - start)
@@ -256,6 +268,8 @@ def probe(url: str) -> tuple[bool, str]:
                 if not body:
                     return False, "empty body"
                 if not body.lstrip().startswith(b"#EXTM3U"):
+                    if looks_like_drm(body):
+                        return False, "DRM protected stream"
                     if path.endswith((".m3u8", ".m3u")):
                         return False, "m3u8 URL is not a playlist"
                     # direct media stream (TS/MP4): keep reading this response
