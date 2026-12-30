@@ -28,7 +28,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-from filter_playlist import (CACHE_TTL, OUT, REFERER, SKIP_HOSTS, UA, WORKERS,  # noqa: F401
+from filter_playlist import (CACHE_TTL, OUT, PROBE_RULE_VERSION, REFERER, SKIP_HOSTS, UA, WORKERS,  # noqa: F401
                              load_cache, looks_like_html, parse_m3u, probe,
                              reachable, save_cache)
 from verify_playlist import verify_file
@@ -324,8 +324,8 @@ def main() -> int:
         u = e["url"]
         c = cache.get(u)
         if any(h in u for h in SKIP_HOSTS):
-            results[u] = {"alive": False, "note": "YouTube link (unsupported by TiviMate)", "ts": now}
-        elif c and now - c.get("ts", 0) < CACHE_TTL:
+            results[u] = {"alive": False, "note": "YouTube link (unsupported by TiviMate)", "ts": now, "rule": PROBE_RULE_VERSION}
+        elif c and c.get("rule") == PROBE_RULE_VERSION and now - c.get("ts", 0) < CACHE_TTL:
             results[u] = c
         else:
             todo.append(u)
@@ -342,7 +342,7 @@ def main() -> int:
             if ok:
                 to_probe.append(u)
             else:
-                reachable_ok[u] = {"alive": False, "note": note, "ts": time.time()}
+                reachable_ok[u] = {"alive": False, "note": note, "ts": time.time(), "rule": PROBE_RULE_VERSION}
             done += 1
             if done % 200 == 0:
                 print(f"  reachability {done}/{len(todo)} ({time.time()-started:.0f}s)")
@@ -353,7 +353,7 @@ def main() -> int:
     started, done = time.time(), 0
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         for u, (alive, note) in zip(to_probe, pool.map(probe, to_probe)):
-            results[u] = {"alive": alive, "note": note, "ts": time.time()}
+            results[u] = {"alive": alive, "note": note, "ts": time.time(), "rule": PROBE_RULE_VERSION}
             done += 1
             if done % 200 == 0:
                 print(f"  probed {done}/{len(to_probe)} ({time.time()-started:.0f}s)")

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -51,6 +52,23 @@ MIN_ALIVE_BYTES = 128 * 1024
 SKIP_HOSTS = ("youtube.com", "youtu.be", "googlevideo.com") + tuple(
     h for h in os.environ.get("IPTV_SKIP_HOSTS", "").replace(";", ",").split(",") if h
 )
+
+# Probe rule version: bump whenever probe() starts rejecting a new class of
+# streams so cached "alive" verdicts from older rules are re-probed.
+PROBE_RULE_VERSION = 2
+
+# Ad / redirect-farm streams: these CDN farms bounce many different channel
+# names to the same "marketing" loop (mkt.m3u8) or to signed ad endpoints
+# carrying jsbt/jsbk query tokens (e.g. fake CCTV-3/CCTV-12/CCTV-17 feeds).
+_AD_URL_RE = re.compile(
+    r"(?:[?&](?:jsbt|jsbk)=|/mkt\.m3u8(?:$|[?#])|/live/mkt(?:$|[/?#]))",
+    re.I,
+)
+
+
+def is_ad_url(url: str) -> bool:
+    """True if a (final, post-redirect) URL is a known ad/redirect-farm feed."""
+    return bool(url and _AD_URL_RE.search(url))
 
 
 def headers_for(url: str) -> dict:
@@ -223,9 +241,13 @@ def probe(url: str) -> tuple[bool, str]:
     duration = None
     try:
         for depth in range(3):
+            if is_ad_url(cur):
+                return False, "ad redirect"
             with _fetch(cur) as r:
                 if r.status_code not in (200, 206):
                     return False, f"HTTP {r.status_code}"
+                if is_ad_url(r.url):
+                    return False, f"ad redirect ({urlsplit(r.url).netloc})"
                 ctype = r.headers.get("content-type", "")
                 body = _read_body(r)
                 path = urlsplit(cur).path.lower()
@@ -279,9 +301,13 @@ def reachable(url: str) -> tuple[bool, str]:
     uplink and produces false 'too slow' verdicts.
     """
     try:
+        if is_ad_url(url):
+            return False, "ad redirect"
         with _fetch(url, REACH_TIMEOUT) as r:
             if r.status_code not in (200, 206):
                 return False, f"HTTP {r.status_code}"
+            if is_ad_url(r.url):
+                return False, f"ad redirect ({r.url.split('/')[2] if '//' in r.url else 'redirect'})"
             first = r.raw.read(1024, decode_content=True) or b""
             ctype = r.headers.get("content-type", "")
             if looks_like_html(ctype, first):

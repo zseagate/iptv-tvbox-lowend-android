@@ -22,12 +22,30 @@ GAP = 30  # long enough for a live playlist to roll
 
 def segs_of(url: str) -> tuple[int | None, list[str]]:
     try:
-        r = requests.get(url, headers={"User-Agent": UA}, timeout=TIMEOUT)
-        if r.status_code not in (200, 206):
-            return None, []
+        cur = url
+        text = ""
+        for _ in range(3):
+            with requests.get(cur, headers={"User-Agent": UA}, timeout=TIMEOUT, stream=True) as r:
+                if r.status_code not in (200, 206):
+                    return None, []
+                text = r.raw.read(128 * 1024, decode_content=True).decode("utf-8", "replace")
+                final_url = r.url
+            if text.lstrip().startswith("#EXTM3U") and "#EXT-X-STREAM-INF" in text:
+                nxt = None
+                for line in text.splitlines():
+                    s = line.strip()
+                    if s and not s.startswith("#"):
+                        nxt = s
+                        break
+                if not nxt:
+                    return None, []
+                from urllib.parse import urljoin
+                cur = urljoin(final_url, nxt)
+                continue
+            break
         seq = None
         segs = []
-        for line in r.text.splitlines():
+        for line in text.splitlines():
             line = line.strip()
             m = re.match(r"#EXT-X-MEDIA-SEQUENCE:(\d+)", line)
             if m:

@@ -72,6 +72,10 @@ https://raw.githubusercontent.com/zseagate/iptv-tvbox-lowend-android/main/playli
 
 本地跑不带 `BOX` 时只生成不推送（产物在 `playlists/`）。
 
+**探活内置剔除规则**（2026-12-30）：
+- **广告台**：`filter_playlist.probe/reachable` 跟随重定向检查最终地址，命中广告跳转农场（`mkt.m3u8`、`jsbt/jsbk` 签名跳转、黑名单 IP 等）直接判死；`box-dead.env` 已 `export` 并在探活前生效。
+- **录播/循环台**：`check_live` 对**所有** http(s) 地址（含 `iptv.php?id=...` 等非 `.m3u8` 入口）解析主播放列表后采样两次，序列号/分片不滚动判为疑似；`check_loop`（30s 复核）→ `check_content`（分片 MD5）确认后由 `remove_loop` 剔除。
+
 ### 1. 直播（TVBox Q 版，本地文件，重启有效）
 
 把你自己的 m3u 转成 TVBox 直播 txt 并推到盒子：

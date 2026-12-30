@@ -22,19 +22,38 @@ GAP = 5
 
 def sha(url: str) -> tuple[str, int]:
     try:
-        r = requests.get(url, headers=UA, timeout=TIMEOUT)
-        return hashlib.md5(r.content).hexdigest()[:16], len(r.content)
+        with requests.get(url, headers=UA, timeout=TIMEOUT, stream=True) as r:
+            buf = r.raw.read(512 * 1024, decode_content=True) or b""
+        return hashlib.md5(buf).hexdigest()[:16], len(buf)
     except Exception as e:
         return "ERR:" + type(e).__name__, 0
 
 
 def first_seg(url: str) -> str | None:
     try:
-        r = requests.get(url, headers=UA, timeout=TIMEOUT)
-        for line in r.text.splitlines():
-            line = line.strip()
-            if line and not line.startswith("#"):
-                return urllib.parse.urljoin(r.url, line)
+        cur = url
+        for _ in range(3):
+            with requests.get(cur, headers=UA, timeout=TIMEOUT, stream=True) as r:
+                if r.status_code not in (200, 206):
+                    return None
+                text = r.raw.read(128 * 1024, decode_content=True).decode("utf-8", "replace")
+                final_url = r.url
+            if text.lstrip().startswith("#EXTM3U") and "#EXT-X-STREAM-INF" in text:
+                nxt = None
+                for line in text.splitlines():
+                    line = line.strip()
+                    if line and not line.startswith("#"):
+                        nxt = line
+                        break
+                if not nxt:
+                    return None
+                cur = urllib.parse.urljoin(final_url, nxt)
+                continue
+            for line in text.splitlines():
+                line = line.strip()
+                if line and not line.startswith("#"):
+                    return urllib.parse.urljoin(final_url, line)
+            return None
     except Exception:
         pass
     return None
