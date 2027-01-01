@@ -51,6 +51,24 @@ SSL23_GET_SERVER_HELLO
   或用 ADBKeyboard 类工具）。
 - 直播/点播分开配：Q 版直播填 `clan://localhost/iptv/live.txt`，点播留空给 TVBox4.1+。
 
+## 更新了 live.txt 但直播列表还是旧的
+
+Q 版 TVBox 会把直播源解析结果缓存在应用私有目录：
+
+```
+/data/data/com.github.tvbox.osc.jun/files/<md5(直播源地址)>
+# clan://localhost/iptv/live.txt -> aa7a11c7dc27aeac4324825bce02cae0
+```
+
+只推 `/sdcard/iptv/live.txt` 不会让它重新解析。用 root 删掉缓存（360 ROOT 需交互式
+`su`，用管道写法），再重新进入直播即可重建：
+
+```bash
+adb -s <盒子IP>:5555 shell "echo 'rm -f /data/data/com.github.tvbox.osc.jun/files/aa7a11c7dc27aeac4324825bce02cae0' | su"
+```
+
+`scripts/box_live_setup.sh` 已内置这一步。
+
 ## 内存不足 / 卡顿
 
 `free` 看可用；选**无原生 so、体积小**的壳（TVBox4.1+ 约 3MB，无 lib/）；别同时常驻多个播放器。

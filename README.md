@@ -103,6 +103,10 @@ curl -X POST -d 'do=liveApi' --data-urlencode 'url=clan://localhost/iptv/live.tx
 
 > 走本地文件 = 不依赖主机 IP、不依赖 TLS、开机即在，最稳。
 > 如果你的 Q 版只认 http：用 `scripts/serve.sh`（busybox `nc` 版，适配 4.4，无 toybox）。
+>
+> 注意：Q 版会把直播清单缓存到应用私有目录 `files/<md5(直播源地址)>`，
+> 只替换 `/sdcard/iptv/live.txt` 不会刷新列表；`scripts/box_live_setup.sh`
+> 推送后会自动用 `su` 清掉该缓存（`Q_PKG` 可覆盖包名）。
 
 ### 2. 点播（TVBox4.1+，MacCMS 源）
 
