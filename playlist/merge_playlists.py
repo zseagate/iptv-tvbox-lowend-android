@@ -44,6 +44,48 @@ SKIP_NAMES = tuple(
     n for n in os.environ.get("IPTV_SKIP_NAMES", "").replace(";", ",").split(",") if n
 )
 
+# 流媒体测试源 / 非直播剧集轮播（metshop 的 huya/douyu/yy 剧集与动漫），按频道名精确剔除。
+# 电影频道（院线/影人电影轮播）保留。
+TEST_SOURCE_NAMES = (
+    "中华小当家",
+    "名侦探柯南",
+    "海绵宝宝",
+    "笑傲江湖",
+    "三国演义",
+    "仙剑奇侠传",
+    "伪装者",
+    "创世纪",
+    "大秦赋",
+    "封神榜",
+    "少年包青天第一部",
+    "少年包青天第三部",
+    "庆余年",
+    "康熙微服私访记",
+    "康熙王朝",
+    "新三国",
+    "新三国（斗鱼）",
+    "新水浒传",
+    "新白娘子传奇",
+    "欢乐颂",
+    "流水迢迢",
+    "灌篮高手",
+    "父母爱情",
+    "猫和老鼠",
+    "神探狄仁杰第一部",
+    "神探狄仁杰第三部",
+    "神探狄仁杰第二部",
+    "神雕侠侣",
+    "西游记",
+    "西游记后传",
+    "西游记续集",
+    "野蛮亲家",
+    "铁齿铜牙纪晓岚",
+    "陈情令",
+    "隋唐英雄传",
+    "雪豹",
+    "鬼吹灯之怒晴湘西",
+)
+
 # priority order: earlier sources win when the same channel name appears twice
 SOURCES = [
     ("jsdelivr-best", LIVE_URL),
@@ -525,12 +567,19 @@ def main() -> int:
         final.append(e)
 
     gen = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S %Z")
-    # Channel-name blocklist (e.g. dead/looping mirrors such as TVBS).
-    if SKIP_NAMES:
+    # Channel-name blocklist (e.g. dead/looping mirrors such as TVBS) plus
+    # built-in streaming-test / VOD series rebroadcast channels.
+    if SKIP_NAMES or TEST_SOURCE_NAMES:
         before = len(final)
-        final = [e for e in final
-                 if not any(n.lower() in (e.get("name") or channel_name(e["extinf"])).lower()
-                            for n in SKIP_NAMES)]
+        test_exact = {n.strip().lower() for n in TEST_SOURCE_NAMES}
+        def _keep(e):
+            ch = (e.get("name") or channel_name(e["extinf"])).strip().lower()
+            if any(n.lower() in ch for n in SKIP_NAMES):
+                return False
+            if ch in test_exact:
+                return False
+            return True
+        final = [e for e in final if _keep(e)]
         print(f"name-blocklist removed {before - len(final)} channels")
     # Re-classify groups into unified Chinese categories before writing.
     reclassify(final)
