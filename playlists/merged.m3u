@@ -1,40 +1,40 @@
 #EXTM3U
 # Restored: 280 previously-valid channels revived after transient probe failures
-#EXTINF:-1 group-title="央视频道",CCTV1
+#EXTINF:-1 group-title="央视频道",CCTV-1综合
 https://cdn6.cc.cd/163189/cctv1
-#EXTINF:-1 group-title="央视频道",CCTV2
+#EXTINF:-1 group-title="央视频道",CCTV-2财经
 http://bobohome.ignorelist.com:20247/migu?id=631780532
-#EXTINF:-1 group-title="央视频道",CCTV3
+#EXTINF:-1 group-title="央视频道",CCTV-3综艺
 http://bobohome.ignorelist.com:20247/migu?id=624878271
-#EXTINF:-1 tvg-id="CCTV4America.cn@SD" tvg-logo="https://i.imgur.com/gBbLyqh.png" group-title="央视频道",CCTV-4 America
-https://h5cul1yar48um3t.wcetv.com/hls/cctv4.m3u8
-#EXTINF:-1 group-title="央视频道",CCTV4
+#EXTINF:-1 group-title="央视频道",CCTV-4中文国际
 http://162.212.178.69:4542/bysid/882,236.5.3.114:49152
-#EXTINF:-1 tvg-name="CCTV4K" tvg-logo="https://live.fanmingming.cn/tv/CCTV4K.png" group-title="央视频道",CCTV4K
+#EXTINF:-1 tvg-id="CCTV4America.cn@SD" tvg-logo="https://i.imgur.com/gBbLyqh.png" group-title="央视频道",CCTV-4中文国际(美洲)
+https://h5cul1yar48um3t.wcetv.com/hls/cctv4.m3u8
+#EXTINF:-1 tvg-name="CCTV-4K超高清" tvg-logo="https://live.fanmingming.cn/tv/CCTV4K.png" group-title="央视频道",CCTV-4K超高清
 http://vip1.xinketongxun.fun:8082/tsfile/live/1026_1.m3u8
-#EXTINF:-1 group-title="央视频道",CCTV5
+#EXTINF:-1 group-title="央视频道",CCTV-5体育
 http://bobohome.ignorelist.com:20247/migu?id=641886683
-#EXTINF:-1 group-title="央视频道",CCTV5+
+#EXTINF:-1 group-title="央视频道",CCTV-5+体育赛事
 http://xch819.cn:7788/641886773
-#EXTINF:-1 group-title="央视频道",CCTV6
+#EXTINF:-1 group-title="央视频道",CCTV-6电影
 http://bobohome.ignorelist.com:20247/migu?id=624878396
-#EXTINF:-1 group-title="央视频道",CCTV7
+#EXTINF:-1 group-title="央视频道",CCTV-7国防军事
 http://bobohome.ignorelist.com:20247/migu?id=673168121
-#EXTINF:-1 group-title="央视频道",CCTV8
+#EXTINF:-1 group-title="央视频道",CCTV-8电视剧
 http://bobohome.ignorelist.com:20247/migu?id=624878356
-#EXTINF:-1 group-title="央视频道",CCTV9
+#EXTINF:-1 group-title="央视频道",CCTV-9纪录
 http://bobohome.ignorelist.com:20247/migu?id=673168140
-#EXTINF:-1 group-title="央视频道",CCTV10
+#EXTINF:-1 group-title="央视频道",CCTV-10科教
 http://bobohome.ignorelist.com:20247/migu?id=624878405
-#EXTINF:-1 group-title="央视频道",CCTV11
+#EXTINF:-1 group-title="央视频道",CCTV-11戏曲
 http://bobohome.ignorelist.com:20247/migu?id=667987558
-#EXTINF:-1 group-title="央视频道",CCTV12
+#EXTINF:-1 group-title="央视频道",CCTV-12社会与法
 http://bobohome.ignorelist.com:20247/migu?id=673168185
-#EXTINF:-1 group-title="央视频道",CCTV14
+#EXTINF:-1 group-title="央视频道",CCTV-14少儿
 https://event.pull.hebtv.com/jishi/cp2.m3u8
-#EXTINF:-1 group-title="央视频道",CCTV15
+#EXTINF:-1 group-title="央视频道",CCTV-15音乐
 http://bobohome.ignorelist.com:20247/migu?id=673168223
-#EXTINF:-1 group-title="央视频道",CCTV17
+#EXTINF:-1 group-title="央视频道",CCTV-17农业农村
 http://bobohome.ignorelist.com:20247/migu?id=673168256
 #EXTINF:-1 tvg-id="CCTVPlus2.cn@SD" tvg-logo="https://i.imgur.com/qSg862A.png" group-title="央视频道",CCTV+ 2 (600p) [Not 24/7]
 https://cd-live-stream.news.cctvplus.com/live/smil:CHANNEL2.smil/playlist.m3u8

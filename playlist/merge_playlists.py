@@ -120,12 +120,88 @@ def fetch(url: str, attempts: int = 3, backoff: float = 2.0) -> str:
 def norm_name(entry: dict) -> str:
     name = (entry.get("name") or "").strip().lower()
     name = re.sub(r"\s+", "", name).replace("－", "-")
-    # providers differ on separators: CCTV-13 / CCTV13 / CCTV 13
-    return re.sub(r"^cctv[-_ ]?(\d+\+?)$", r"cctv\1", name)
+    # providers differ on separators (CCTV-13 / CCTV13 / CCTV 13) and on
+    # whether the Chinese channel name is present (CCTV-1 / CCTV-1综合).
+    m = re.match(r"^cctv[-_ ]?(\d+k|\d{1,2}\+?)(.*)$", name)
+    if m:
+        num, rest = m.group(1), m.group(2)
+        region = ""
+        for token, canon in (("美洲", "america"), ("亚洲", "asia"),
+                             ("欧洲", "europe"), ("america", "america"),
+                             ("asia", "asia"), ("europe", "europe")):
+            if token in rest:
+                region = "-" + canon
+                break
+        return f"cctv{num}{region}"
+    return name
 
 
 def channel_name(extinf: str) -> str:
     return extinf.rsplit(",", 1)[-1].strip() if "," in extinf else extinf
+
+
+# ---- CCTV display names: add the Chinese channel name ----
+# CCTV1 -> CCTV-1综合 ... (CCTV-4 America -> CCTV-4中文国际(美洲))
+_CCTV_CN_NAMES = {
+    "1": "综合", "2": "财经", "3": "综艺", "4": "中文国际",
+    "5": "体育", "5+": "体育赛事", "6": "电影", "7": "国防军事",
+    "8": "电视剧", "9": "纪录", "10": "科教", "11": "戏曲",
+    "12": "社会与法", "13": "新闻", "14": "少儿", "15": "音乐",
+    "16": "奥林匹克", "17": "农业农村", "4k": "超高清", "8k": "超高清",
+}
+_CCTV_REGION_CN = {
+    "america": "美洲", "asia": "亚洲", "europe": "欧洲",
+    "usa": "美洲", "美国": "美洲", "美洲": "美洲", "亚洲": "亚洲", "欧洲": "欧洲",
+}
+_CCTV_QUALITY_RE = re.compile(
+    r"[\(\[（【]\s*(?:\d{3,4}[pi]|hd|sd|4k|8k|uhd|fhd|高清|超清|标清|蓝光|not\s*24/7)\s*[\)\]）】]"
+    r"|\b(?:hd|sd|uhd|fhd|\d{3,4}[pi])\b",
+    re.I,
+)
+
+
+def cctv_display_name(name: str) -> str:
+    """CCTV-N -> 'CCTV-N综合'；已带中文名的保持原样；区域版加括号标注。"""
+    s = (name or "").strip()
+    m = re.match(r"^cctv[\s_-]*(\d+k|\d{1,2}\+?)(?!\w)\s*(.*)$", s, re.I)
+    if not m:
+        return name
+    num, rest = m.group(1).lower(), m.group(2).strip()
+    cn = _CCTV_CN_NAMES.get(num)
+    if not cn:
+        return name
+    # already carries a Chinese channel name -> keep the author's wording
+    if re.search(r"[\u4e00-\u9fff]", rest):
+        return s
+    region = ""
+    low = rest.lower()
+    for k, v in _CCTV_REGION_CN.items():
+        if low.startswith(k):
+            region = f"({v})"
+            rest = rest[len(k):].strip()
+            break
+    # drop quality/scheduling suffixes, keep any other tail
+    rest = _CCTV_QUALITY_RE.sub("", rest).strip(" -_/")
+    disp = num.upper() if num.endswith("k") else num
+    out = f"CCTV-{disp}{cn}{region}"
+    if rest:
+        out += f" {rest}"
+    return out
+
+
+def rename_cctv_names(entries: list[dict]) -> None:
+    """Rewrite the #EXTINF display name (and tvg-name) to add 中文名 (idempotent)."""
+    for e in entries:
+        extinf = e.get("extinf") or ""
+        if "," not in extinf:
+            continue
+        head, name = extinf.rsplit(",", 1)
+        new = cctv_display_name(name)
+        if new != name.strip():
+            head = re.sub(r'tvg-name="[^"]*"', lambda _m: f'tvg-name="{new}"', head)
+            e["extinf"] = head + "," + new
+            if "name" in e:
+                e["name"] = new
 
 
 # ---- Re-classification: unify mixed-source groups into Chinese categories ----
@@ -289,8 +365,11 @@ def sort_key(e: dict) -> tuple:
         # other CCTV/CCTV+/CGTN channels alphabetically.
         num = _CCTV_NUM_RE.search(name)
         if num:
-            return (0, 0, int(num.group(1)), "", "", name)
-        return (0, 1, 9999, "", "", name)
+            # CCTV-5 -> CCTV-5+ -> CCTV-4K/8K, then the next number
+            is_plus = 1 if re.search(r"cctv[-_ ]?\d+\+", name) else 0
+            is_k = 1 if re.search(r"cctv[-_ ]?\d+k", name) else 0
+            return (0, 0, int(num.group(1)), is_plus, is_k, "", name)
+        return (0, 1, 9999, 0, 0, "", name)
     canon = _canonical_group(grp)
     rank = (_GROUP_SORT_ORDER.index(canon) if canon in _GROUP_SORT_ORDER
             else len(_GROUP_SORT_ORDER))
@@ -455,6 +534,10 @@ def main() -> int:
         print(f"name-blocklist removed {before - len(final)} channels")
     # Re-classify groups into unified Chinese categories before writing.
     reclassify(final)
+
+    # Add the Chinese channel name to CCTV display names (CCTV1 -> CCTV-1综合)
+    # before sorting, so CCTV-4中文国际 sorts ahead of its regional/4K variants.
+    rename_cctv_names(final)
 
     # Custom display order: CCTV first, then user-ordered groups, then
     # alphabetical within group.

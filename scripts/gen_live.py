@@ -73,7 +73,18 @@ def main():
     for g, n, u in uniq:
         groups.setdefault(g, []).append((n, u))
     for g in groups:
-        groups[g].sort(key=lambda x: x[0].lower())
+        # CCTV-1/2/... numeric order first (not lexical), then alphabetical —
+        # mirrors merge_playlists.sort_key so the txt keeps the m3u's CCTV order.
+        _cctv = re.compile(r"cctv[-_ ]?(\d+)", re.I)
+        _is_plus = re.compile(r"cctv[-_ ]?\d+\+", re.I)
+        _is_k = re.compile(r"cctv[-_ ]?\d+k", re.I)
+        groups[g].sort(key=lambda x: (
+            0, int(_cctv.search(x[0].lower()).group(1)),
+            1 if _is_plus.search(x[0].lower()) else 0,
+            1 if _is_k.search(x[0].lower()) else 0, x[0].lower()
+        ) if _cctv.search(x[0].lower()) else (
+            1, 0, 0, 0, x[0].lower()
+        ))
 
     out = io.StringIO()
     for g in sorted(groups, key=rank):
