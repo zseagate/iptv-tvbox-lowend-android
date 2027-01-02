@@ -76,7 +76,7 @@ https://raw.githubusercontent.com/zseagate/iptv-tvbox-lowend-android/main/playli
 - **广告台**：`filter_playlist.probe/reachable` 跟随重定向检查最终地址，命中广告跳转农场（`mkt.m3u8`、`jsbt/jsbk` 签名跳转、黑名单 IP 等）直接判死；`box-dead.env` 已 `export` 并在探活前生效；DRM 加密流（如 `qtv.com.cn/drm/` 的 `ARCVIDEO-PROTECTED`）同样判死，避免播放器 ParseException。
 - **补源**：TVBox4.1+ 内置直播源（`http://120.46.147.127/tvbox/result.txt`，镜像 `20.205.10.127:8787`，TVBox txt `#genre#` 格式）已作为最低优先级补源接入 `merge_playlists.py`，自动剥离 `$LR•...` 线路后缀，仅补齐现有清单缺失的 CCTV/卫视/少儿等频道；同样经过黑名单/广告/DRM/探活/录播过滤。
 - **低并发复测**：高并发探活失败的 URL 自动以 ≤8 并发复测一次（跳过广告跳转/DRM/HTML 等确定性失败），避免瞬时 SSL/超时误杀健康源。
-- **流媒体测试源**：`merge_playlists.py` 内置 `TEST_SOURCE_NAMES`，按台名精确剔除 metshop 的动漫/剧集轮播（名侦探柯南、中华小当家、海绵宝宝、三国演义等），电影频道保留。
+- **流媒体测试源**：`merge_playlists.py` 内置 `TEST_SOURCE_NAMES`，仅按台名精确剔除流媒体测试源「名侦探柯南」，其余频道保留。
 - **CCTV 台标**：生成时统一为 `CCTV-1综合` / `CCTV-4K超高清` / `CCTV-5+体育赛事` 格式（`rename_cctv_names`，先改名再排序）。
 - **录播/循环台**：`check_live` 对**所有** http(s) 地址（含 `iptv.php?id=...` 等非 `.m3u8` 入口）解析主播放列表后采样两次，序列号/分片不滚动判为疑似；`check_loop`（30s 复核）→ `check_content`（分片 MD5）确认后由 `remove_loop` 剔除；`remove_loop.py` 内置 `IPTV_KEEP_NAMES` 白名单，默认保留「春晚」系列录播。
 
